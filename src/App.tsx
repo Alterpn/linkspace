@@ -42,6 +42,7 @@ import { BookmarkGrid } from './components/bookmarks/BookmarkGrid';
 import { CommandPalette } from './components/ui/CommandPalette';
 import { BackgroundLayer } from './components/background/BackgroundLayer';
 import { BackgroundStudio } from './components/settings/BackgroundStudio';
+import { CloudSyncPanel } from './components/settings/CloudSyncPanel';
 import { WebSearchBar } from './components/search/WebSearchBar';
 import { applyPreferencesToDOM, THEME_PRESETS } from './utils/themes';
 import { createCollection, deleteCollection, recordBookmarkVisit } from './services/bookmarkService';
@@ -54,7 +55,9 @@ import {
   exportBookmarksToJSON,
   parseImportFile,
 } from './services/importExportService';
-import { isSupabaseConfigured } from './services/supabaseClient';
+import { isSupabaseConfigured, supabase } from './services/supabaseClient';
+import { performFullOrIncrementalSync, subscribeToRealtimeSync } from './services/syncService';
+import type { User } from '@supabase/supabase-js';
 import { openExternalUrl } from './utils/url';
 
 const NAV_ITEMS: { id: PageRoute; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -82,13 +85,63 @@ function LinkspaceShell() {
   const [newColColor, setNewColColor] = useState('#6366F1');
   const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
   const webSearchInputRef = useRef<HTMLInputElement>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
 
   const bookmarks = useLiveQuery(() => db.bookmarks.orderBy('sortOrder').toArray(), []) || [];
   const collections = useLiveQuery(() => db.collections.orderBy('sortOrder').toArray(), []) || [];
   const prefs = useLiveQuery(() => db.preferences.get('default'), []) || DEFAULT_PREFERENCES;
+  const pendingSyncCount = useLiveQuery(() => db.syncQueue.count(), []) || 0;
 
   useEffect(() => {
     initializeDatabase();
+  }, []);
+
+  const handleSyncNow = async (targetUserId?: string) => {
+    const uid = targetUserId || user?.id;
+    if (!uid || !isSupabaseConfigured || !navigator.onLine) return;
+    setSyncing(true);
+    try {
+      await performFullOrIncrementalSync(uid);
+      setLastSyncedAt(new Date().toISOString());
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
+    let unsubRealtime: (() => void) | null = null;
+
+    supabase.auth.getUser().then(({ data }) => {
+      const u = data.user ?? null;
+      setUser(u);
+      if (u) {
+        handleSyncNow(u.id);
+        unsubRealtime = subscribeToRealtimeSync(u.id, () => {
+          setLastSyncedAt(new Date().toISOString());
+        });
+      }
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      const u = session?.user ?? null;
+      setUser(u);
+      unsubRealtime?.();
+      unsubRealtime = null;
+      if (u) {
+        handleSyncNow(u.id);
+        unsubRealtime = subscribeToRealtimeSync(u.id, () => {
+          setLastSyncedAt(new Date().toISOString());
+        });
+      }
+    });
+
+    return () => {
+      unsubRealtime?.();
+      authListener.subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -553,6 +606,13 @@ function LinkspaceShell() {
 
             {route === 'settings' && (
               <div className="space-y-6">
+                <CloudSyncPanel
+                  user={user}
+                  pendingCount={pendingSyncCount}
+                  lastSyncedAt={lastSyncedAt}
+                  syncing={syncing}
+                  onSyncNow={() => handleSyncNow()}
+                />
                 <BackgroundStudio prefs={prefs} onUpdatePrefs={updatePreferences} />
                 <section className="glass-panel p-5 space-y-4">
                   <h2 className="text-sm font-semibold">Theme Presets</h2>
