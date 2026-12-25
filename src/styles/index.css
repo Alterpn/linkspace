@@ -49,6 +49,7 @@ body,
   backdrop-filter: blur(var(--glass-blur));
   -webkit-backdrop-filter: blur(var(--glass-blur));
   border-radius: var(--card-radius);
+  box-shadow: var(--glass-shadow, 0 8px 32px rgba(0, 0, 0, 0.35));
 }
 
 .glass-panel-solid {

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { motion } from 'framer-motion';
 import {
@@ -40,6 +40,9 @@ import { ToastProvider, useToast } from './contexts/ToastContext';
 import { BookmarkModal } from './components/bookmarks/BookmarkModal';
 import { BookmarkGrid } from './components/bookmarks/BookmarkGrid';
 import { CommandPalette } from './components/ui/CommandPalette';
+import { BackgroundLayer } from './components/background/BackgroundLayer';
+import { BackgroundStudio } from './components/settings/BackgroundStudio';
+import { WebSearchBar } from './components/search/WebSearchBar';
 import { applyPreferencesToDOM, THEME_PRESETS } from './utils/themes';
 import { createCollection, deleteCollection, recordBookmarkVisit } from './services/bookmarkService';
 import { downloadBackup, restoreBackup, validateBackupPayload } from './services/backupService';
@@ -78,6 +81,7 @@ function LinkspaceShell() {
   const [newColName, setNewColName] = useState('');
   const [newColColor, setNewColColor] = useState('#6366F1');
   const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
+  const webSearchInputRef = useRef<HTMLInputElement>(null);
 
   const bookmarks = useLiveQuery(() => db.bookmarks.orderBy('sortOrder').toArray(), []) || [];
   const collections = useLiveQuery(() => db.collections.orderBy('sortOrder').toArray(), []) || [];
@@ -124,7 +128,12 @@ function LinkspaceShell() {
         setSidebarOpen((v) => !v);
       } else if (e.key === '/' && !inInput) {
         e.preventDefault();
-        setSearchOpen(true);
+        if (webSearchInputRef.current) {
+          webSearchInputRef.current.focus();
+        } else {
+          setRoute('overview');
+          setTimeout(() => webSearchInputRef.current?.focus(), 50);
+        }
       } else if (e.key === 'Escape') {
         setSearchOpen(false);
         setModalOpen(false);
@@ -168,6 +177,14 @@ function LinkspaceShell() {
     count: activeBookmarks.filter((b) => b.collectionId === c.id).length,
     color: c.color,
   }));
+
+  const updatePreferences = async (patch: Partial<UserPreferences>) => {
+    await db.preferences.put({
+      ...prefs,
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    });
+  };
 
   const updateThemePreset = async (preset: ThemePreset) => {
     const t = THEME_PRESETS[preset];
@@ -218,7 +235,7 @@ function LinkspaceShell() {
 
   return (
     <div className="relative min-h-screen flex overflow-hidden">
-      <div className="ambient-bg" />
+      <BackgroundLayer config={prefs.backgroundStudio} />
 
       {/* Sidebar */}
       <aside
@@ -351,6 +368,11 @@ function LinkspaceShell() {
 
             {route === 'overview' && (
               <>
+                <WebSearchBar
+                  defaultEngine={prefs.defaultSearchEngine}
+                  onChangeDefaultEngine={(engine) => updatePreferences({ defaultSearchEngine: engine })}
+                  inputRef={webSearchInputRef}
+                />
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                   {[
                     { label: 'Total Bookmarks', value: activeBookmarks.length, color: '#6366F1' },
@@ -531,6 +553,7 @@ function LinkspaceShell() {
 
             {route === 'settings' && (
               <div className="space-y-6">
+                <BackgroundStudio prefs={prefs} onUpdatePrefs={updatePreferences} />
                 <section className="glass-panel p-5 space-y-4">
                   <h2 className="text-sm font-semibold">Theme Presets</h2>
                   <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">

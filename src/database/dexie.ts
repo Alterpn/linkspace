@@ -6,9 +6,36 @@ import type {
   SearchHistoryItem,
   UserPreferences,
   SyncQueueItem,
+  BackgroundAsset,
+  BackgroundStudioConfig,
+  GlassEffectsConfig,
 } from '../types';
 
 export const DEFAULT_USER_ID = 'local-user';
+
+export const DEFAULT_BACKGROUND_STUDIO: BackgroundStudioConfig = {
+  mode: 'default',
+  imageUrl: '',
+  presetId: 'midnight-space',
+  solidColor: '#080B14',
+  gradientValue: 'linear-gradient(135deg, #080B14 0%, #1e1b4b 50%, #0f172a 100%)',
+  brightness: 1,
+  blur: 0,
+  overlayOpacity: 0.35,
+  saturation: 1,
+  scale: 1,
+  position: 'center',
+  size: 'cover',
+  attachment: 'fixed',
+};
+
+export const DEFAULT_GLASS_EFFECTS: GlassEffectsConfig = {
+  cardOpacity: 0.045,
+  sidebarOpacity: 0.78,
+  glassBlur: 16,
+  borderOpacity: 0.09,
+  shadowIntensity: 0.35,
+};
 
 export const DEFAULT_COLLECTIONS: Omit<Collection, 'createdAt' | 'updatedAt'>[] = [
   { id: 'col-general', userId: DEFAULT_USER_ID, name: 'General', description: 'Everyday websites and quick links', icon: 'Globe', color: '#6366F1', sortOrder: 0, deletedAt: null },
@@ -28,6 +55,9 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   glassTransparency: 0.045,
   borderRadius: 16,
   wallpaper: 'none',
+  backgroundStudio: DEFAULT_BACKGROUND_STUDIO,
+  glassEffects: DEFAULT_GLASS_EFFECTS,
+  defaultSearchEngine: 'google',
   viewMode: 'grid',
   density: 'comfortable',
   defaultLandingPage: 'overview',
@@ -42,6 +72,7 @@ class LinkspaceDB extends Dexie {
   searchHistory!: Table<SearchHistoryItem, string>;
   preferences!: Table<UserPreferences, string>;
   syncQueue!: Table<SyncQueueItem, string>;
+  backgroundAssets!: Table<BackgroundAsset, string>;
 
   constructor() {
     super('linkspace_db');
@@ -52,6 +83,15 @@ class LinkspaceDB extends Dexie {
       searchHistory: 'id, query, searchedAt',
       preferences: 'id',
       syncQueue: 'id, entityType, entityId, operation, createdAt',
+    });
+    this.version(2).stores({
+      bookmarks: 'id, userId, url, domain, collectionId, isFavorite, isArchived, sortOrder, createdAt, updatedAt, lastOpenedAt, deletedAt',
+      collections: 'id, userId, name, sortOrder, updatedAt, deletedAt',
+      visitEvents: 'id, bookmarkId, collectionId, visitedAt',
+      searchHistory: 'id, query, searchedAt',
+      preferences: 'id',
+      syncQueue: 'id, entityType, entityId, operation, createdAt',
+      backgroundAssets: 'id, updatedAt',
     });
   }
 }

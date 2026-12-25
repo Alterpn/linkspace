@@ -51,7 +51,20 @@ export function applyPreferencesToDOM(prefs: UserPreferences): void {
   root.style.setProperty('--bg-primary', prefs.bgPrimary);
   root.style.setProperty('--bg-secondary', prefs.bgSecondary);
   root.style.setProperty('--accent-primary', prefs.accentColor);
-  root.style.setProperty('--sidebar-bg', prefs.sidebarBg);
-  root.style.setProperty('--glass-surface', `rgba(255, 255, 255, ${prefs.glassTransparency})`);
   root.style.setProperty('--card-radius', `${prefs.borderRadius}px`);
+
+  const glass = prefs.glassEffects;
+  if (glass) {
+    root.style.setProperty('--glass-surface', `rgba(255, 255, 255, ${glass.cardOpacity})`);
+    root.style.setProperty('--glass-border', `rgba(255, 255, 255, ${glass.borderOpacity})`);
+    root.style.setProperty('--glass-blur', `${glass.glassBlur}px`);
+    root.style.setProperty('--glass-shadow', `0 8px 32px rgba(0, 0, 0, ${glass.shadowIntensity})`);
+    root.style.setProperty(
+      '--sidebar-bg',
+      `color-mix(in srgb, ${prefs.bgSecondary} ${Math.round(glass.sidebarOpacity * 100)}%, transparent)`
+    );
+  } else {
+    root.style.setProperty('--sidebar-bg', prefs.sidebarBg);
+    root.style.setProperty('--glass-surface', `rgba(255, 255, 255, ${prefs.glassTransparency})`);
+  }
 }

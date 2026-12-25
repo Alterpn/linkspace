@@ -58,7 +58,47 @@ export interface VisitEvent {
 export interface SearchHistoryItem {
   id: string;
   query: string;
+  engine?: SearchEngineId;
   searchedAt: string;
+}
+
+export type BackgroundMode = 'default' | 'upload' | 'url' | 'preset' | 'solid' | 'gradient';
+export type BackgroundPosition = 'center' | 'top' | 'bottom' | 'left' | 'right';
+export type BackgroundSize = 'cover' | 'contain';
+export type BackgroundAttachment = 'fixed' | 'scroll';
+export type SearchEngineId = 'google' | 'bing' | 'duckduckgo' | 'brave' | 'wikipedia' | 'youtube';
+
+export interface BackgroundStudioConfig {
+  mode: BackgroundMode;
+  imageUrl: string;
+  presetId: string;
+  solidColor: string;
+  gradientValue: string;
+  brightness: number; // 0.2 - 1.8
+  blur: number; // 0 - 24
+  overlayOpacity: number; // 0 - 0.9
+  saturation: number; // 0 - 2
+  scale: number; // 1 - 1.5
+  position: BackgroundPosition;
+  size: BackgroundSize;
+  attachment: BackgroundAttachment;
+}
+
+export interface GlassEffectsConfig {
+  cardOpacity: number; // 0.02 - 0.25
+  sidebarOpacity: number; // 0.4 - 0.95
+  glassBlur: number; // 0 - 32
+  borderOpacity: number; // 0.04 - 0.3
+  shadowIntensity: number; // 0 - 1
+}
+
+export interface BackgroundAsset {
+  id: string;
+  blob: Blob;
+  mimeType: string;
+  fileName: string;
+  size: number;
+  updatedAt: string;
 }
 
 export interface UserPreferences {
@@ -71,6 +111,9 @@ export interface UserPreferences {
   glassTransparency: number; // 0.02 - 0.14
   borderRadius: number; // 8 - 24
   wallpaper: string; // 'none' | 'aurora' | 'mesh' | 'dots' | custom CSS URL
+  backgroundStudio?: BackgroundStudioConfig;
+  glassEffects?: GlassEffectsConfig;
+  defaultSearchEngine?: SearchEngineId;
   viewMode: ViewMode;
   density: DensityMode;
   defaultLandingPage: PageRoute;
